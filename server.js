@@ -1,4 +1,4 @@
-// Tiny app with two pages. Listens on $PORT (default 3000). No dependencies.
+// Tiny app with export fixtures. Listens on $PORT (default 3000). No dependencies.
 const http = require('node:http');
 const port = Number(process.env.PORT || 3000);
 
@@ -13,7 +13,20 @@ const page = (title, script) => `<!doctype html>
 <script>${script}</script>
 </body></html>`;
 
+const REPORTS_CSV = 'report_id,total_cents\r\nR-1001,12500\r\nR-1002,4200\r\n';
+
 const REPORTS_SCRIPT = `document.getElementById('export').onclick = () => {
+  const link = document.createElement('a');
+  link.href = '/exports/reports.csv';
+  link.download = 'reports.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  document.getElementById('status').textContent = 'Export ready: reports.csv';
+};`;
+
+// Deliberately deceptive fixture: the same status text, but no download.
+const FALSE_EXPORT_SCRIPT = `document.getElementById('export').onclick = () => {
   document.getElementById('status').textContent = 'Export ready: reports.csv';
 };`;
 
@@ -23,11 +36,20 @@ const INVOICES_SCRIPT = `document.getElementById('export').onclick = () => expor
 const routes = {
   '/reports': page('Reports', REPORTS_SCRIPT),
   '/invoices': page('Invoices', INVOICES_SCRIPT),
+  '/fixtures/false-export': page('Reports', FALSE_EXPORT_SCRIPT),
 };
 
 http
   .createServer((req, res) => {
     const p = new URL(req.url, 'http://localhost').pathname;
+    if (p === '/exports/reports.csv' && req.method === 'GET') {
+      res.writeHead(200, {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': 'attachment; filename="reports.csv"',
+        'cache-control': 'no-store',
+      });
+      return res.end(REPORTS_CSV);
+    }
     const html = routes[p === '/' ? '/reports' : p];
     if (!html) {
       res.writeHead(404, { 'content-type': 'text/plain' });
